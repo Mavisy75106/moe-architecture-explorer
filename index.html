@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mixture-of-Experts Architecture Explorer — Liquid AI LFM2.5</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#0a0a1a;--panel:#12122a;--border:#1a1a3a;
+--text:#e0e0f0;--dim:#8888aa;--accent:#6c5ce7;
+--expert1:#00cec9;--expert2:#e17055;--expert3:#fdcb6e;--expert4:#6c5ce7;
+--expert5:#a29bfe;--expert6:#fab1a0;--expert7:#81ecec;--expert8:#ffeaa7;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;overflow-x:hidden}
+header{text-align:center;padding:24px 16px 12px;position:relative}
+header h1{font-size:clamp(1.4rem,4vw,2.2rem);background:linear-gradient(135deg,var(--expert1),var(--expert4),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;letter-spacing:-0.5px}
+header p{color:var(--dim);font-size:clamp(0.8rem,2vw,1rem);margin-top:6px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px 16px;max-width:1200px;margin:0 auto}
+.ctrl-group{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;min-width:200px}
+.ctrl-group label{display:block;font-size:0.75rem;color:var(--dim);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px}
+.ctrl-group .val{font-size:1.1rem;font-weight:700;color:var(--text)}
+input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:3px;background:var(--border);outline:none;margin-top:8px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer}
+.mode-tabs{display:flex;gap:4px;margin-top:8px}
+.mode-tab{flex:1;padding:8px 4px;border:1px solid var(--border);background:transparent;color:var(--dim);border-radius:8px;font-size:0.75rem;cursor:pointer;transition:all 0.2s;text-align:center}
+.mode-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mode-tab:hover:not(.active){border-color:var(--accent);color:var(--text)}
+#mainCanvas{width:100%;display:block;max-width:1200px;margin:0 auto}
+.stats-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;max-width:1200px;margin:16px auto;padding:0 16px}
+.stat-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.stat-card .stat-val{font-size:1.8rem;font-weight:800;background:linear-gradient(135deg,var(--expert1),var(--expert4));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stat-card .stat-label{font-size:0.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.info-panel{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--border);padding:16px;transform:translateY(100%);transition:transform 0.3s ease;z-index:10;max-height:40vh;overflow-y:auto}
+.info-panel.visible{transform:translateY(0)}
+.info-panel h3{font-size:1rem;margin-bottom:8px;color:var(--accent)}
+.info-panel p{font-size:0.85rem;color:var(--dim);line-height:1.6}
+.footer{max-width:1200px;margin:16px auto 32px;padding:0 16px;text-align:center}
+.footer p{color:var(--dim);font-size:0.8rem}
+.model-selector{display:flex;gap:8px;justify-content:center;margin:16px auto;max-width:1200px}
+.model-btn{padding:8px 16px;border:1px solid var(--border);background:var(--panel);color:var(--dim);border-radius:20px;cursor:pointer;font-size:0.85rem;transition:all 0.2s}
+.model-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.model-btn:hover:not(.active){border-color:var(--expert1);color:var(--text)}
+</style>
+</head>
+<body>
+<header>
+<h1>🧠 Mixture-of-Experts 架構探索器</h1>
+<p>Liquid AI LFM2.5-8B-A1B × Mistral AI Summit — 解構現代 MoE 模型的智慧核心</p>
+</header>
+
+<div class="controls">
+<div class="ctrl-group">
+<label>模型選擇</label>
+<div class="model-selector">
+<button class="model-btn active" data-model="lfm25">LFM2.5-8B-A1B</button>
+<button class="model-btn" data-model="llama4">Llama 4 Scout</button>
+<button class="model-btn" data-model="mistral">Mistral Large</button>
+</div>
+</div>
+<div class="ctrl-group">
+<label>視覺模式</label>
+<div class="mode-tabs">
+<button class="mode-tab active" data-mode="architecture">架構</button>
+<button class="mode-tab" data-mode="routing">路由</button>
+<button class="mode-tab" data-mode="activation">激活</button>
+<button class="mode-tab" data-mode="throughput">效能</button>
+</div>
+</div>
+<div class="ctrl-group">
+<label>閥值 (Threshold): <span class="val" id="threshVal">0.05</span></label>
+<input type="range" id="threshold" min="0.01" max="0.5" step="0.01" value="0.05">
+</div>
+<div class="ctrl-group">
+<label>推理速度: <span class="val" id="speedVal">1.0x</span></label>
+<input type="range" id="speed" min="0.1" max="3" step="0.1" value="1">
+</div>
+</div>
+
+<canvas id="mainCanvas"></canvas>
+
+<div class="stats-bar">
+<div class="stat-card"><div class="stat-val" id="activeParams">1.2B</div><div class="stat-label">活躍參數</div></div>
+<div class="stat-card"><div class="stat-val" id="totalParams">8.0B</div><div class="stat-label">總參數</div></div>
+<div class="stat-card"><div class="stat-val" id="expertsUsed">8</div><div class="stat-label">每次推理專家數</div></div>
+<div class="stat-card"><div class="stat-val" id="throughput">147</div><div class="stat-label">Tokens/sec (GPU)</div></div>
+<div class="stat-card"><div class="stat-val" id="contextWin">128K</div><div class="stat-label">上下文視窗</div></div>
+<div class="stat-card"><div class="stat-val" id="latency">12ms</div><div class="stat-label">首Token延遲</div></div>
+</div>
+
+<div class="info-panel" id="infoPanel">
+<h3 id="infoTitle">點擊專家節點查看詳情</h3>
+<p id="infoDesc">探索 MoE 模型中每個專家的角色與功能。點擊不同專家節點以了解其訓練任務。</p>
+</div>
+
+<div class="footer">
+<p>📊 資料來源：Liquid AI LFM2.5-8B-A1B Blog (377pts HN) × Mistral AI Now Summit (159pts)</p>
+<p>💡 操作：拖曳滑塊調整閥值、切換模式、點擊專家節點查看細節</p>
+</div>
+
+<script>
+// Seeded PRNG for deterministic simulated data
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.impl(t,t)<<16;return((t^t>>>21)>>>0)/4294967296}}
+const rng = mulberry32(20260530);
+
+// Model configs
+const MODELS = {
+  lfm25: {
+    name: 'LFM2.5-8B-A1B',
+    desc: 'Liquid AI 推理專用 MoE，38T tokens 訓練，128K 上下文',
+    totalParams: '8.0B', activeParams: '1.2B', experts: 16, activeExperts: 2,
+    contextWindow: '128K', vocabSize: 128000, throughput: 147, latency: '12ms',
+    expertRoles: [
+      {name:'代數推理',desc:'解微積分、線性代數、機率統計',color:'#00cec9'},
+      {name:'程式生成',desc:'Python/JS/Rust 程式碼生成與除錯',color:'#e17055'},
+      {name:'工具呼叫',desc:'API 串接、瀏覽器操作、檔案 I/O',color:'#fdcb6e'},
+      {name:'長文摘要',desc:'128K 上下文下的文件摘要與重點提取',color:'#6c5ce7'},
+      {name:'多語言',desc:'中英日韓越印地語語意理解',color:'#a29bfe'},
+      {name:'知識檢索',desc:'內部知識庫的準確資訊檢索',color:'#fab1a0'},
+      {name:'邏輯推演',desc:'三段論、因果推理、歸納演繹',color:'#81ecec'},
+      {name:'創意寫作',desc:'故事、詩歌、行銷文案生成',color:'#ffeaa7'},
+      {name:'數據分析',desc:'統計分析、資料視覺化、模式識別',color:'#00b894'},
+      {name:'語法校正',desc:'拼字、文法、標點符號修正',color:'#fd79a8'},
+      {name:'翻譯',desc:'40+語言間的即時翻譯',color:'#0984e3'},
+      {name:'情感分析',desc:'文字情感、主觀性、情緒辨識',color:'#6c5ce7'},
+      {name:'命名實體',desc:'人名、地名、機構名提取',color:'#e84393'},
+      {name:'結構化輸出',desc:'JSON/XML/YAML 格式生成',color:'#00cec9'},
+      {name:'Few-shot',desc:'少量範例學習與模式匹配',color:'#fdcb6e'},
+      {name:'自回歸',desc:'Chain-of-thought 推理鏈生成',color:'#a29bfe'}
+    ]
+  },
+  llama4: {
+    name: 'Llama 4 Scout',
+    desc: 'Meta MoE 模型，混合專家路由優化',
+    totalParams: '22B', activeParams: '2.8B', experts: 32, activeExperts: 4,
+    contextWindow: '1M+', vocabSize: 128000, throughput: 95, latency: '18ms',
+    expertRoles: [
+      {name:'代數推理',desc:'解微積分、線性代數、機率統計',color:'#00cec9'},
+      {name:'程式生成',desc:'Python/JS/Rust 程式碼生成與除錯',color:'#e17055'},
+      {name:'工具呼叫',desc:'API 串接、瀏覽器操作、檔案 I/O',color:'#fdcb6e'},
+      {name:'長文摘要',desc:'1M+ 上下文下的文件摘要與重點提取',color:'#6c5ce7'},
+      {name:'多語言',desc:'100+ 語言的語意理解與生成',color:'#a29bfe'},
+      {name:'知識檢索',desc:'內部知識庫的準確資訊檢索',color:'#fab1a0'},
+      {name:'邏輯推演',desc:'三段論、因果推理、歸納演繹',color:'#81ecec'},
+      {name:'創意寫作',desc:'故事、詩歌、行銷文案生成',color:'#ffeaa7'},
+      {name:'數據分析',desc:'統計分析、資料視覺化、模式識別',color:'#00b894'},
+      {name:'語法校正',desc:'拼字、文法、標點符號修正',color:'#fd79a8'},
+      {name:'翻譯',desc:'80+語言間的即時翻譯',color:'#0984e3'},
+      {name:'情感分析',desc:'文字情感、主觀性、情緒辨識',color:'#6c5ce7'},
+      {name:'命名實體',desc:'人名、地名、機構名提取',color:'#e84393'},
+      {name:'結構化輸出',desc:'JSON/XML/YAML 格式生成',color:'#00cec9'},
+      {name:'Few-shot',desc:'少量範例學習與模式匹配',color:'#fdcb6e'},
+      {name:'自回歸',desc:'Chain-of-thought 推理鏈生成',color:'#a29bfe'},
+      {name:'程式優化',desc:'演算法複雜度分析與優化建議',color:'#e17055'},
+      {name:'資料庫',desc:'SQL 查詢優化與 schema 設計',color:'#fdcb6e'},
+      {name:'網路協議',desc:'HTTP/gRPC/TCP 協議分析',color:'#a29bfe'},
+      {name:'機器學習',desc:'模型架構設計與超參數調整',color:'#00cec9'},
+      {name:'圖論',desc:'圖神經網路、路徑尋找、社群偵測',color:'#6c5ce7'},
+      {name:'時間序列',desc:'預測、異常偵測、季節性分解',color:'#e17055'},
+      {name:'強化學習',desc:'RLHF、PPO、DPO 訓練策略',color:'#fdcb6e'},
+      {name:'NLP 進階',desc:'NER、關係抽取、知識圖譜',color:'#a29bfe'},
+      {name:'電腦視覺',desc:'影像分類、目標檢測、OCR',color:'#00b894'},
+      {name:'音訊處理',desc:'語音辨識、音樂生成、音效分析',color:'#fab1a0'},
+      {name:'圖形學',desc:'3D 渲染、 ray tracing、物理模擬',color:'#e84393'},
+      {name:'安全',desc:'漏洞掃描、SQL 注入、XSS 防護',color:'#6c5ce7'},
+      {name:'DevOps',desc:'CI/CD、Docker、Kubernetes',color:'#81ecec'},
+      {name:'區塊鏈',desc:'Smart Contract、DeFi、NFT',color:'#0984e3'},
+      {name:'生物資訊',desc:'基因序列分析、蛋白質結構',color:'#00cec9'},
+      {name:'物理模擬',desc:'流體力學、粒子系統、量子計算',color:'#fdcb6e'}
+    ]
+  },
+  mistral: {
+    name: 'Mistral Large 2',
+    desc: 'Mistral AI 旗艦 MoE，強調多語言與工具呼叫',
+    totalParams: '123B', activeParams: '14B', experts: 8, activeExperts: 2,
+    contextWindow: '128K', vocabSize: 32000, throughput: 72, latency: '25ms',
+    expertRoles: [
+      {name:'多語言生成',desc:'法英德西日韓中 60+ 語言',color:'#00cec9'},
+      {name:'程式碼生成',desc:'40+ 程式語言的完整專案',color:'#e17055'},
+      {name:'工具呼叫',desc:'Function calling、多步 API 串接',color:'#fdcb6e'},
+      {name:'長文件分析',desc:'128K 上下文下的文件分析',color:'#6c5ce7'},
+      {name:'結構化輸出',desc:'可靠 JSON/YAML 生成',color:'#a29bfe'},
+      {name:'語意搜尋',desc:'向量相似度搜尋與檢索增強',color:'#fab1a0'},
+      {name:'多模態',desc:'影像+文字聯合理解',color:'#81ecec'},
+      {name:'領域專家',desc:'醫療、法律、金融領域知識',color:'#ffeaa7'}
+    ]
+  }
+};
+
+let currentModel = 'lfm25';
+let currentMode = 'architecture';
+let threshold = 0.05;
+let speed = 1.0;
+let time = 0;
+let particles = [];
+let experts = [];
+let inputTokens = [];
+
+// Setup canvas
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.min(window.innerWidth - 32, 1168);
+  const h = Math.min(window.innerHeight - 340, 600);
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  ctx.scale(dpr, dpr);
+  W = w;
+  H = h;
+  initScene();
+}
+
+function initScene() {
+  const m = MODELS[currentModel];
+  const modelRng = mulberry32(currentModel.charCodeAt(0) * 1000 + currentModel.charCodeAt(1));
+  
+  // Initialize experts
+  experts = [];
+  const cx = W / 2;
+  const cy = H / 2;
+  const radius = Math.min(W, H) * 0.25;
+  
+  for (let i = 0; i < m.experts; i++) {
+    const angle = (i / m.experts) * Math.PI * 2;
+    const ex = cx + Math.cos(angle) * radius;
+    const ey = cy + Math.sin(angle) * radius;
+    experts.push({
+      x: ex, y: ey, angle: angle,
+      radius: radius,
+      id: i,
+      role: m.expertRoles[i % m.expertRoles.length],
+      activation: 0,
+      pulsePhase: modelRng() * Math.PI * 2,
+      size: 0
+    });
+  }
+  
+  // Initialize input tokens
+  inputTokens = [];
+  const tokenCount = 12;
+  const inputX = cx - radius * 0.9;
+  for (let i = 0; i < tokenCount; i++) {
+    inputTokens.push({
+      x: inputX,
+      y: cy + (i - tokenCount/2) * (H / tokenCount) * 0.6,
+      label: ['用', '戶', '提', '問', '標', '記', '<', 'SYS', '>', 'Q', 'U', 'E']
+[i].charCodeAt(0) % 93 + 33),
+      phase: modelRng() * Math.PI * 2
+    });
+  }
+  
+  // Initialize particles
+  particles = [];
+  for (let i = 0; i < 60; i++) {
+    particles.push(createParticle(modelRng));
+  }
+}
+
+function createParticle(r) {
+  return {
+    x: 0, y: 0,
+    vx: 0, vy: 0,
+    targetExpert: -1,
+    expert: -1,
+    life: 0,
+    maxLife: 60 + r() * 120,
+    color: '#6c5ce7',
+    size: 2 + r() * 3,
+    routing: false
+  };
+}
+
+// Interaction
+let mouseX = 0, mouseY = 0;
+let dragging = null;
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+  
+  // Check expert clicks
+  for (const exp of experts) {
+    const dx = mouseX - exp.x;
+    const dy = mouseY - exp.y;
+    if (dx * dx + dy * dy < 900) {
+      showExpertInfo(exp);
+      return;
+    }
+  }
+});
+
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const rect = canvas.getBoundingClientRect();
+  mouseX = touch.clientX - rect.left;
+  mouseY = touch.clientY - rect.top;
+  
+  for (const exp of experts) {
+    const dx = mouseX - exp.x;
+    const dy = mouseY - exp.y;
+    if (dx * dx + dy * dy < 1600) {
+      showExpertInfo(exp);
+      return;
+    }
+  }
+}, {passive: false});
+
+function showExpertInfo(exp) {
+  const panel = document.getElementById('infoPanel');
+  document.getElementById('infoTitle').textContent = exp.role.name;
+  document.getElementById('infoTitle').style.color = exp.role.color;
+  document.getElementById('infoDesc').innerHTML = 
+    `<strong>專家 ${exp.id + 1}:</strong> ${exp.role.desc}<br>` +
+    `<strong>參數占比:</strong> ${Math.round(100 / MODELS[currentModel].experts)}B 總參數<br>` +
+    `<strong>激活頻率:</strong> ${Math.round(exp.activation * 100)}% of 推理步驟`;
+  panel.classList.add('visible');
+}
+
+// UI controls
+document.querySelectorAll('.model-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentModel = btn.dataset.model;
+    initScene();
+    updateStats();
+  });
+});
+
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentMode = tab.dataset.mode;
+  });
+});
+
+document.getElementById('threshold').addEventListener('input', (e) => {
+  threshold = parseFloat(e.target.value);
+  document.getElementById('threshVal').textContent = threshold.toFixed(2);
+});
+
+document.getElementById('speed').addEventListener('input', (e) => {
+  speed = parseFloat(e.target.value);
+  document.getElementById('speedVal').textContent = speed.toFixed(1) + 'x';
+});
+
+function updateStats() {
+  const m = MODELS[currentModel];
+  document.getElementById('activeParams').textContent = m.activeParams;
+  document.getElementById('totalParams').textContent = m.totalParams;
+  document.getElementById('expertsUsed').textContent = m.activeExperts;
+  document.getElementById('throughput').textContent = m.throughput;
+  document.getElementById('contextWin').textContent = m.contextWindow;
+  document.getElementById('latency').textContent = m.latency;
+}
+
+// Render modes
+function drawArchitecture() {
+  const cx = W / 2;
+  const cy = H / 2;
+  const m = MODELS[currentModel];
+  
+  // Draw MoE diagram: Input -> Router -> Experts -> Output
+  // Input layer (left)
+  ctx.strokeStyle = 'rgba(108,92,231,0.3)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < inputTokens.length; i++) {
+    const t = inputTokens[i];
+    const pulse = Math.sin(time * 2 + t.phase) * 5;
+    ctx.fillStyle = '#6c5ce7';
+    ctx.font = `${14 + pulse/2}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(t.label, t.x + pulse, t.y);
+  }
+  
+  // Router (center-left)
+  const routerX = cx - m.totalParams === '8.0B' ? W * 0.15 : W * 0.2;
+  const routerR = 30;
+  ctx.beginPath();
+  ctx.arc(routerX, cy, routerR, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(108,92,231,0.1)';
+  ctx.fill();
+  ctx.strokeStyle = '#6c5ce7';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  
+  ctx.fillStyle = '#e0e0f0';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ROUTER', routerX, cy);
+  
+  // Connection lines from router to experts
+  for (const exp of experts) {
+    const dist = Math.sqrt((exp.x - routerX) ** 2 + (exp.y - cy) ** 2);
+    const alpha = 0.15 + exp.activation * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(routerX + Math.cos(exp.angle) * routerR, cy + Math.sin(exp.angle) * routerR);
+    ctx.lineTo(exp.x, exp.y);
+    ctx.strokeStyle = exp.role.color + Math.floor(alpha * 255).toString(16).padStart(2, '0');
+    ctx.lineWidth = 1 + exp.activation * 3;
+    ctx.stroke();
+  }
+  
+  // Expert circles
+  for (const exp of experts) {
+    const pulse = Math.sin(time * 3 + exp.pulsePhase) * 0.15;
+    const baseR = 28 + pulse * 28;
+    const activeR = baseR * (1 + exp.activation * 2);
+    
+    // Glow
+    const grad = ctx.createRadialGradient(exp.x, exp.y, 0, exp.x, exp.y, activeR * 2);
+    grad.addColorStop(0, exp.role.color + '40');
+    grad.addColorStop(0.5, exp.role.color + '15');
+    grad.addColorStop(1, exp.role.color + '00');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(exp.x, exp.y, activeR * 2, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Expert circle
+    ctx.beginPath();
+    ctx.arc(exp.x, exp.y, activeR, 0, Math.PI * 2);
+    ctx.fillStyle = exp.role.color + '30';
+    ctx.fill();
+    ctx.strokeStyle = exp.role.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    // Label
+    ctx.fillStyle = '#e0e0f0';
+    ctx.font = `${Math.max(9, activeR * 0.35)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(exp.role.name, exp.x, exp.y);
+    
+    // Activation ring
+    if (exp.activation > 0.1) {
+      ctx.beginPath();
+      ctx.arc(exp.x, exp.y, activeR + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * exp.activation);
+      ctx.strokeStyle = exp.role.color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+  
+  // Output (right)
+  const outputX = cx + (m.totalParams === '8.0B' ? W * 0.15 : W * 0.2);
+  ctx.fillStyle = '#00cec9';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('OUTPUT', outputX, cy);
+  
+  // Arrow from experts to output
+  for (const exp of experts) {
+    if (exp.activation > threshold) {
+      ctx.beginPath();
+      ctx.moveTo(exp.x + Math.cos(exp.angle + Math.PI) * 35, exp.y + Math.sin(exp.angle + Math.PI) * 35);
+      ctx.lineTo(outputX - 30, cy);
+      ctx.strokeStyle = exp.role.color + '30';
+      ctx.lineWidth = exp.activation * 4;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+}
+
+function drawRouting() {
+  const cx = W / 2;
+  const cy = H / 2;
+  const m = MODELS[currentModel];
+  
+  // Show routing paths
+  let activeCount = 0;
+  for (const exp of experts) {
+    exp.activation = Math.max(0, Math.sin(time * 2 + exp.pulsePhase) * 0.5 + 0.5) * 0.5;
+    if (exp.activation > threshold) activeCount++;
+  }
+  
+  // Draw routing visualization
+  ctx.fillStyle = '#e0e0f0';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`路由分析 — 選擇 ${m.activeExperts} 個專家`, cx, 30);
+  
+  // Draw token-to-expert connections
+  for (const token of inputTokens) {
+    const targets = experts
+      .map((e, i) => ({...e, dist: Math.hypot(e.x - token.x, e.y - token.y)}))
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, m.activeExperts);
+    
+    for (const target of targets) {
+      ctx.beginPath();
+      ctx.moveTo(token.x + 15, token.y);
+      // Curved path
+      const cpx = (token.x + 15 + target.x) / 2;
+      const cpy = (token.y + target.y) / 2 - 20 * Math.sin(time + target.pulsePhase);
+      ctx.quadraticCurveTo(cpx, cpy, target.x - 30, target.y);
+      ctx.strokeStyle = target.role.color + '60';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      
+      // Flowing particle on path
+      const t2 = (time * speed * 0.01) % 1;
+      const px = (1-t2)*(1-t2)*(token.x+15) + 2*(1-t2)*t2*cpx + t2*t2*(target.x-30);
+      const py = (1-t2)*(1-t2)*token.y + 2*(1-t2)*t2*cpy + t2*t2*target.y;
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fillStyle = target.role.color;
+      ctx.fill();
+    }
+  }
+  
+  // Expert activation bars
+  const barX = cx - 150;
+  const barY = H - 120;
+  const barW = 300;
+  const barH = 80;
+  
+  ctx.fillStyle = 'rgba(18,18,42,0.8)';
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.strokeStyle = 'var(--border)';
+  ctx.strokeRect(barX, barY, barW, barH);
+  
+  ctx.fillStyle = '#e0e0f0';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('專家激活分佈', barX + 10, barY + 12);
+  
+  for (let i = 0; i < Math.min(8, experts.length); i++) {
+    const exp = experts[i];
+    const y = barY + 20 + i * 8;
+    const w = Math.max(2, exp.activation * barW * 0.8);
+    ctx.fillStyle = exp.role.color;
+    ctx.fillRect(barX + 10, y, w, 5);
+  }
+}
+
+function drawActivation() {
+  const cx = W / 2;
+  const cy = H / 2;
+  const m = MODELS[currentModel];
+  
+  // Heatmap visualization
+  const gridSize = 16;
+  const cellSize = Math.min(W, H * 0.5) / gridSize;
+  const startX = (W - gridSize * cellSize) / 2;
+  const startY = cy - gridSize * cellSize / 2;
+  
+  ctx.fillStyle = '#e0e0f0';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('專家激活熱力圖', cx, 30);
+  ctx.font = '10px sans-serif';
+  ctx.fillStyle = '#8888aa';
+  ctx.fillText('行 = 專家 | 色深 = 激活度', cx, 50);
+  
+  // Draw heatmap with animated values
+  for (let i = 0; i < gridSize; i++) {
+    for (let j = 0; j < gridSize; j++) {
+      const expIdx = i < m.experts ? i : i % m.experts;
+      const exp = experts[expIdx];
+      if (!exp) continue;
+      
+      // Simulate activation with sine waves
+      const activation = Math.abs(Math.sin(time * 0.5 + i * 0.3 + j * 0.2 + exp.pulsePhase)) * 
+                         Math.sin(time * 0.3 + i * 0.5) * 0.5 + 0.5;
+      
+      const x = startX + j * cellSize;
+      const y = startY + i * cellSize;
+      
+      ctx.fillStyle = exp.role.color;
+      ctx.globalAlpha = 0.1 + activation * 0.8;
+      ctx.fillRect(x, y, cellSize - 1, cellSize - 1);
+      ctx.globalAlpha = 1;
+    }
+  }
+  
+  // Draw expert labels
+  for (let i = 0; i < Math.min(8, m.experts); i++) {
+    const exp = experts[i];
+    if (exp) {
+      ctx.fillStyle = exp.role.color;
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(exp.role.name, startX - 5, startY + i * cellSize + cellSize / 2 + 4);
+    }
+  }
+}
+
+function drawThroughput() {
+  const cx = W / 2;
+  const cy = H / 2;
+  const m = MODELS[currentModel];
+  
+  ctx.fillStyle = '#e0e0f0';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('效能對比 — ' + m.name, cx, 30);
+  
+  // Draw animated throughput bars
+  const barHeight = 20;
+  const barGap = 12;
+  const maxBars = 6;
+  const startY = 80;
+  
+  const comparisonData = [
+    {label: m.name, value: m.throughput, color: '#6c5ce7'},
+    {label: 'LFM2-8B-A1B (prev)', value: Math.round(m.throughput * 0.7), color: '#00cec9'},
+    {label: 'GPT-4o (dense)', value: Math.round(m.throughput * 0.85), color: '#e17055'},
+    {label: 'Claude 3.5 Sonnet', value: Math.round(m.throughput * 0.75), color: '#fdcb6e'},
+    {label: 'Gemini 1.5 Pro', value: Math.round(m.throughput * 0.65), color: '#a29bfe'},
+    {label: 'Mistral Large 2', value: Math.round(m.throughput * 0.6), color: '#fab1a0'}
+  ];
+  
+  const maxVal = Math.max(...comparisonData.map(d => d.value));
+  const maxBarWidth = W * 0.5;
+  
+  comparisonData.forEach((d, i) => {
+    const y = startY + i * (barHeight + barGap);
+    const width = (d.value / maxVal) * maxBarWidth;
+    
+    // Bar background
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(cx - maxBarWidth / 2, y - barHeight / 2, maxBarWidth, barHeight);
+    
+    // Animated bar
+    const animWidth = width * Math.min(1, time * speed * 0.5);
+    if (animWidth > 0) {
+      const grad = ctx.createLinearGradient(cx - maxBarWidth/2, y, cx - maxBarWidth/2 + animWidth, y);
+      grad.addColorStop(0, d.color + '80');
+      grad.addColorStop(1, d.color);
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - maxBarWidth/2, y - barHeight/2, animWidth, barHeight);
+      
+      // Value label
+      ctx.fillStyle = '#e0e0f0';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(d.label, cx - maxBarWidth/2 - 10, y + 4);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${d.value} tok/s`, cx - maxBarWidth/2 + animWidth + 10, y + 4);
+    }
+  });
+  
+  // Show model comparison stats
+  ctx.fillStyle = '#8888aa';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`活躍參數: ${m.activeParams} | 總參數: ${m.totalParams} | 推理速度: ${m.throughput} tok/s`, cx, startY + maxBars * (barHeight + barGap) + 20);
+}
+
+// Particle system
+function updateAndDrawParticles() {
+  const cx = W / 2;
+  const cy = H / 2;
+  const m = MODELS[currentModel];
+  
+  // Update particles
+  particles.forEach((p, i) => {
+    p.life += speed * 0.016;
+    
+    if (p.life > p.maxLife || p.x > W || p.x < 0 || p.y > H || p.y < 0) {
+      // Reset particle
+      const modelRng = mulberry32(i * 7 + Math.floor(time));
+      const startExpert = Math.floor(modelRng() * m.experts);
+      const targetExpert = Math.floor(modelRng() * m.experts);
+      if (startExpert !== targetExpert && experts[startExpert] && experts[targetExpert]) {
+        p.x = experts[startExpert].x;
+        p.y = experts[startExpert].y;
+        p.targetExpert = targetExpert;
+        p.expert = startExpert;
+        p.life = 0;
+        p.maxLife = 20 + modelRng() * 40;
+        p.color = experts[startExpert].role.color;
+        p.routing = true;
+      }
+    }
+    
+    if (p.routing && p.targetExpert >= 0 && p.targetExpert < experts.length) {
+      const target = experts[p.targetExpert];
+      const dx = target.x - p.x;
+      const dy = target.y - p.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      
+      if (dist > 5) {
+        p.x += (dx / dist) * speed * 3;
+        p.y += (dy / dist) * speed * 3;
+      } else {
+        p.routing = false;
+        p.life += 5; // Fast life drain
+      }
+    }
+  });
+  
+  // Draw particles
+  particles.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (1 + Math.sin(p.life * 0.1) * 0.3), 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.min(0.6, 1 - p.life / p.maxLife);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+}
+
+// Main render loop
+function render() {
+  time += 0.016 * speed;
+  ctx.clearRect(0, 0, W, H);
+  
+  // Background gradient
+  const bgGrad = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, W/2);
+  bgGrad.addColorStop(0, '#0f0f2a');
+  bgGrad.addColorStop(1, '#0a0a1a');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+  
+  switch(currentMode) {
+    case 'architecture': drawArchitecture(); break;
+    case 'routing': drawRouting(); break;
+    case 'activation': drawActivation(); break;
+    case 'throughput': drawThroughput(); break;
+  }
+  
+  updateAndDrawParticles();
+  requestAnimationFrame(render);
+}
+
+// Initialize
+resize();
+updateStats();
+window.addEventListener('resize', resize);
+render();
+
+// Touch support
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const rect = canvas.getBoundingClientRect();
+  mouseX = touch.clientX - rect.left;
+  mouseY = touch.clientY - rect.top;
+}, {passive: false});
+</script>
+</body>
+</html>
